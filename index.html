@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Math Rush</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: radial-gradient(circle at center, #111, #000);
+  color: white;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+}
+
+.game {
+  width: 360px;
+  background: #1a1a1a;
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 0 40px rgba(0, 255, 200, 0.15);
+  position: relative;
+  overflow: hidden;
+  transition: box-shadow 0.6s ease;
+}
+
+/* ── 콤보 빛 효과 (하단 광원) ── */
+.game::after {
+  content: '';
+  position: absolute;
+  bottom: -60px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 280px;
+  height: 120px;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.6s ease, width 0.6s ease, background 0.6s ease;
+  pointer-events: none;
+}
+
+.game.glow-1::after {
+  background: radial-gradient(ellipse at center, rgba(255,200,0,0.7) 0%, transparent 70%);
+  opacity: 1; width: 280px;
+}
+.game.glow-2::after {
+  background: radial-gradient(ellipse at center, rgba(255,120,0,0.75) 0%, transparent 70%);
+  opacity: 1; width: 320px;
+}
+.game.glow-3::after {
+  background: radial-gradient(ellipse at center, rgba(255,50,150,0.8) 0%, transparent 70%);
+  opacity: 1; width: 360px;
+}
+.game.glow-4::after {
+  background: radial-gradient(ellipse at center, rgba(160,50,255,0.85) 0%, transparent 70%);
+  opacity: 1; width: 400px;
+}
+
+.game.glow-1 { box-shadow: 0 0 40px rgba(0,255,200,0.1), 0 16px 60px rgba(255,200,0,0.3); }
+.game.glow-2 { box-shadow: 0 0 40px rgba(0,255,200,0.1), 0 16px 70px rgba(255,120,0,0.4); }
+.game.glow-3 { box-shadow: 0 0 40px rgba(0,255,200,0.1), 0 16px 80px rgba(255,50,150,0.45); }
+.game.glow-4 { box-shadow: 0 0 40px rgba(0,255,200,0.1), 0 16px 90px rgba(160,50,255,0.5); }
+
+/* ── 화면 전환 ── */
+.screen { display: none; }
+.screen.active { display: block; }
+
+/* ── 시작 화면 ── */
+.start-screen { text-align: center; padding: 20px 0; }
+.start-icon { font-size: 52px; margin-bottom: 14px; }
+.start-title { font-size: 26px; font-weight: bold; margin-bottom: 8px; }
+.start-sub { font-size: 14px; color: #aaa; margin-bottom: 20px; }
+
+/* 시작화면 최고점수 */
+.best-score-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #222;
+  border-radius: 12px;
+  padding: 10px 20px;
+  margin-bottom: 28px;
+  font-size: 14px;
+  color: #aaa;
+}
+.best-score-box .best-val {
+  font-size: 18px;
+  font-weight: bold;
+  color: #ffcc00;
+}
+
+/* ── 플레이 화면 ── */
+.play-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.play-timer { font-size: 15px; color: #aaa; }
+.play-timer span { font-size: 20px; font-weight: bold; color: #00ffcc; }
+.play-score { font-size: 15px; color: #aaa; }
+.play-score span { font-size: 20px; font-weight: bold; color: #ffcc00; }
+
+/* 플레이 중 최고점수 표시 */
+.play-best {
+  text-align: right;
+  font-size: 11px;
+  color: #555;
+  margin-bottom: 8px;
+}
+.play-best span { color: #888; font-weight: bold; }
+
+.timer-bar-bg {
+  width: 100%;
+  background: #2a2a2a;
+  border-radius: 20px;
+  height: 6px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.timer-bar-fill {
+  height: 100%;
+  background: #00ffcc;
+  border-radius: 20px;
+  width: 100%;
+  transition: width 1s linear, background 1s;
+}
+
+.question {
+  text-align: center;
+  font-size: 44px;
+  font-weight: bold;
+  margin: 28px 0;
+  letter-spacing: 3px;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.choice-btn {
+  padding: 15px;
+  font-size: 18px;
+  font-weight: bold;
+  border: none;
+  border-radius: 12px;
+  background: #252525;
+  color: white;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+.choice-btn:hover { background: #333; transform: scale(1.03); }
+.choice-btn:active { transform: scale(0.97); }
+.choice-btn.correct { background: #00aa55 !important; color: white; }
+.choice-btn.wrong   { background: #cc2244 !important; color: white; }
+
+.play-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 18px;
+  min-height: 28px;
+}
+
+/* ── 콤보 뱃지 ── */
+.combo-wrap { display: flex; align-items: center; gap: 6px; }
+.combo-text { font-size: 13px; color: #aaa; }
+.combo-num {
+  font-weight: bold;
+  font-size: 15px;
+  color: #ff6699;
+  transition: color 0.4s, text-shadow 0.4s;
+}
+.combo-level {
+  font-size: 11px;
+  font-weight: bold;
+  padding: 2px 7px;
+  border-radius: 20px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.4s, transform 0.4s, background 0.4s, color 0.4s;
+}
+
+.combo-wrap.glow-1 .combo-num { color: #ffc800; text-shadow: 0 0 8px rgba(255,200,0,0.9); }
+.combo-wrap.glow-2 .combo-num { color: #ff7800; text-shadow: 0 0 10px rgba(255,120,0,1); }
+.combo-wrap.glow-3 .combo-num { color: #ff3296; text-shadow: 0 0 12px rgba(255,50,150,1); }
+.combo-wrap.glow-4 .combo-num { color: #c832ff; text-shadow: 0 0 14px rgba(160,50,255,1); }
+
+.combo-wrap.glow-1 .combo-level { background: rgba(255,200,0,0.2); color: #ffc800; opacity: 1; transform: translateY(0); }
+.combo-wrap.glow-2 .combo-level { background: rgba(255,120,0,0.2); color: #ff7800; opacity: 1; transform: translateY(0); }
+.combo-wrap.glow-3 .combo-level { background: rgba(255,50,150,0.2); color: #ff3296; opacity: 1; transform: translateY(0); }
+.combo-wrap.glow-4 .combo-level { background: rgba(160,50,255,0.2); color: #c832ff; opacity: 1; transform: translateY(0); }
+
+.feedback { font-size: 13px; font-weight: bold; }
+
+/* ── 결과 화면 ── */
+.end-header { text-align: center; padding: 8px 0 16px; }
+.end-icon   { font-size: 48px; margin-bottom: 10px; }
+.end-title  { font-size: 22px; font-weight: bold; margin-bottom: 4px; }
+.end-sub    { font-size: 13px; color: #aaa; }
+
+/* 신기록 배너 */
+.new-record {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(90deg, rgba(255,200,0,0.15), rgba(255,150,0,0.15));
+  border: 1px solid rgba(255,200,0,0.3);
+  border-radius: 10px;
+  padding: 8px 14px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  font-weight: bold;
+  color: #ffc800;
+  animation: pulse 1s ease infinite alternate;
+}
+.new-record.show { display: flex; }
+@keyframes pulse {
+  from { opacity: 0.7; }
+  to   { opacity: 1; }
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.stat-card {
+  background: #222;
+  border-radius: 12px;
+  padding: 14px 8px;
+  text-align: center;
+  position: relative;
+}
+/* 최고점수 카드 강조 */
+.stat-card.best-card {
+  border: 1px solid rgba(255,200,0,0.25);
+  background: rgba(255,200,0,0.07);
+}
+.stat-label { font-size: 11px; color: #888; margin-bottom: 6px; }
+.stat-value { font-size: 22px; font-weight: bold; color: white; }
+.stat-card.best-card .stat-value { color: #ffcc00; }
+
+.detail-box {
+  background: #222;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+.detail-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid #2e2e2e;
+  font-size: 13px;
+  color: #aaa;
+}
+.detail-row:last-child { border-bottom: none; padding-bottom: 0; }
+.detail-row span:last-child { font-weight: bold; color: white; }
+
+.progress-bg {
+  background: #222;
+  border-radius: 20px;
+  height: 8px;
+  overflow: hidden;
+  margin-bottom: 22px;
+}
+.progress-fill {
+  height: 100%;
+  background: #00aa55;
+  border-radius: 20px;
+  width: 0%;
+  transition: width 0.8s ease;
+}
+
+/* ── 공통 버튼 ── */
+.primary-btn {
+  width: 100%;
+  padding: 14px;
+  font-size: 16px;
+  font-weight: bold;
+  border-radius: 12px;
+  border: none;
+  background: #00ccff;
+  color: #000;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+.primary-btn:hover  { background: #00aadd; }
+.primary-btn:active { transform: scale(0.98); }
+</style>
+</head>
+<body>
+
+<div class="game" id="gameBox">
+
+  <!-- 시작 화면 -->
+  <div class="screen active" id="startScreen">
+    <div class="start-screen">
+      <div class="start-icon">⚡</div>
+      <div class="start-title">Math Rush</div>
+      <div class="start-sub">빠르게 계산해서 점수를 올려라!</div>
+      <div class="best-score-box">
+        🏅 최고 기록 <span class="best-val" id="startBest">0</span>
+      </div>
+      <button class="primary-btn" id="startBtn">시작하기</button>
+    </div>
+  </div>
+
+  <!-- 플레이 화면 -->
+  <div class="screen" id="playScreen">
+    <div class="play-top">
+      <div class="play-timer">⏱ <span id="timeDisplay">60</span>초</div>
+      <div class="play-score">🏆 <span id="scoreDisplay">0</span></div>
+    </div>
+    <div class="play-best">최고 기록 <span id="playBest">0</span></div>
+    <div class="timer-bar-bg">
+      <div class="timer-bar-fill" id="timerBar"></div>
+    </div>
+    <div class="question" id="questionDisplay">? + ?</div>
+    <div class="choices" id="choicesContainer"></div>
+    <div class="play-bottom">
+      <div class="combo-wrap" id="comboWrap">
+        <span class="combo-text">🔥 콤보</span>
+        <span class="combo-num" id="comboDisplay">0</span>
+        <span class="combo-level" id="comboLevel"></span>
+      </div>
+      <div class="feedback" id="feedbackDisplay"></div>
+    </div>
+  </div>
+
+  <!-- 결과 화면 -->
+  <div class="screen" id="endScreen">
+    <div class="end-header">
+      <div class="end-icon" id="endIcon">🏆</div>
+      <div class="end-title">게임 종료!</div>
+      <div class="end-sub" id="endSub">수고했어요</div>
+    </div>
+
+    <!-- 신기록 배너 -->
+    <div class="new-record" id="newRecord">🎉 신기록 달성!</div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-label">총 점수</div>
+        <div class="stat-value" id="finalScore">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">최고 콤보</div>
+        <div class="stat-value" id="finalCombo">x0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">정답률</div>
+        <div class="stat-value" id="finalAcc">0%</div>
+      </div>
+    </div>
+
+    <!-- 최고 기록 카드 (별도) -->
+    <div class="stat-grid" style="margin-bottom:14px;">
+      <div class="stat-card best-card" style="grid-column: 1 / -1; padding: 12px 16px; display:flex; justify-content:space-between; align-items:center; border-radius:12px;">
+        <div style="font-size:13px; color:#aaa;">🏅 최고 기록</div>
+        <div class="stat-value" id="finalBest" style="font-size:20px; color:#ffcc00;">0</div>
+      </div>
+    </div>
+
+    <div class="detail-box">
+      <div class="detail-row">
+        <span>맞은 문제</span>
+        <span id="finalCorrect" style="color:#00aa55 !important;">0문제</span>
+      </div>
+      <div class="detail-row">
+        <span>틀린 문제</span>
+        <span id="finalWrong" style="color:#cc2244 !important;">0문제</span>
+      </div>
+      <div class="detail-row">
+        <span>소요 시간</span>
+        <span>60초</span>
+      </div>
+    </div>
+    <div class="progress-bg">
+      <div class="progress-fill" id="accBar"></div>
+    </div>
+    <button class="primary-btn" id="retryBtn">다시하기 ↺</button>
+  </div>
+
+</div>
+
+<script>
+const TOTAL_TIME = 60;
+let score, timeLeft, combo, maxCombo, correctCount, wrongCount, correctAnswer;
+let timerInterval, locked;
+let bestScore = 0;
+
+const GLOW_STEPS = [
+  { min: 20, cls: 'glow-4', label: '👑 MAX' },
+  { min: 15, cls: 'glow-3', label: '💥 ULTRA' },
+  { min: 10, cls: 'glow-2', label: '🌟 SUPER' },
+  { min: 5,  cls: 'glow-1', label: '🔥 HOT' },
+];
+
+function updateGlow(c) {
+  const game = document.getElementById('gameBox');
+  const wrap = document.getElementById('comboWrap');
+  const levelEl = document.getElementById('comboLevel');
+  game.classList.remove('glow-1','glow-2','glow-3','glow-4');
+  wrap.classList.remove('glow-1','glow-2','glow-3','glow-4');
+  const step = GLOW_STEPS.find(s => c >= s.min);
+  if (step) {
+    game.classList.add(step.cls);
+    wrap.classList.add(step.cls);
+    levelEl.textContent = step.label;
+  } else {
+    levelEl.textContent = '';
+  }
+}
+
+function updateBestDisplay() {
+  document.getElementById('startBest').textContent = bestScore.toLocaleString();
+  document.getElementById('playBest').textContent = bestScore.toLocaleString();
+}
+
+function show(id) {
+  ['startScreen', 'playScreen', 'endScreen'].forEach(s => {
+    document.getElementById(s).classList.remove('active');
+  });
+  document.getElementById(id).classList.add('active');
+}
+
+function startGame() {
+  score = 0; timeLeft = TOTAL_TIME; combo = 0; maxCombo = 0;
+  correctCount = 0; wrongCount = 0; locked = false;
+  document.getElementById('scoreDisplay').textContent = 0;
+  document.getElementById('comboDisplay').textContent = 0;
+  updateGlow(0);
+  updateBestDisplay();
+  const bar = document.getElementById('timerBar');
+  bar.style.width = '100%';
+  bar.style.background = '#00ffcc';
+  show('playScreen');
+  nextQuestion();
+  timerInterval = setInterval(tick, 1000);
+}
+
+function tick() {
+  timeLeft--;
+  document.getElementById('timeDisplay').textContent = timeLeft;
+  const pct = Math.round(timeLeft / TOTAL_TIME * 100);
+  const bar = document.getElementById('timerBar');
+  bar.style.width = pct + '%';
+  if (pct <= 30) bar.style.background = '#cc2244';
+  else if (pct <= 60) bar.style.background = '#ffaa00';
+  if (timeLeft <= 0) { clearInterval(timerInterval); endGame(); }
+}
+
+function nextQuestion() {
+  locked = false;
+  document.getElementById('feedbackDisplay').textContent = '';
+  const a = Math.floor(Math.random() * 12);
+  const b = Math.floor(Math.random() * 12);
+  const ops = ['+', '-', '×'];
+  const op = ops[Math.floor(Math.random() * ops.length)];
+  if (op === '+') correctAnswer = a + b;
+  if (op === '-') correctAnswer = a - b;
+  if (op === '×') correctAnswer = a * b;
+  document.getElementById('questionDisplay').textContent = `${a} ${op} ${b}`;
+
+  const answers = [correctAnswer];
+  let attempts = 0;
+  while (answers.length < 4 && attempts < 50) {
+    attempts++;
+    const wrong = correctAnswer + Math.floor(Math.random() * 11 - 5);
+    if (!answers.includes(wrong)) answers.push(wrong);
+  }
+  answers.sort(() => Math.random() - 0.5);
+
+  const container = document.getElementById('choicesContainer');
+  container.innerHTML = '';
+  answers.forEach(ans => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = ans;
+    btn.onclick = () => checkAnswer(btn, ans);
+    container.appendChild(btn);
+  });
+}
+
+function checkAnswer(btn, answer) {
+  if (locked) return;
+  locked = true;
+  const fb = document.getElementById('feedbackDisplay');
+  if (answer === correctAnswer) {
+    correctCount++;
+    combo++;
+    if (combo > maxCombo) maxCombo = combo;
+    score += 100 + combo * 10;
+    btn.classList.add('correct');
+    fb.textContent = '✓ 정답!';
+    fb.style.color = '#00aa55';
+  } else {
+    wrongCount++;
+    if (score > 0) {
+      score = score < 1000 ? 0 : score - 1000;
+    }
+    combo = 0;
+    btn.classList.add('wrong');
+    fb.textContent = '✗ 오답';
+    fb.style.color = '#cc2244';
+    document.querySelectorAll('.choice-btn').forEach(b => {
+      if (parseInt(b.textContent) === correctAnswer) b.classList.add('correct');
+    });
+  }
+  document.getElementById('scoreDisplay').textContent = score.toLocaleString();
+  document.getElementById('comboDisplay').textContent = combo;
+  updateGlow(combo);
+  setTimeout(nextQuestion, 400);
+}
+
+function endGame() {
+  clearInterval(timerInterval);
+  updateGlow(0);
+
+  const isNewRecord = score > bestScore;
+  if (isNewRecord) bestScore = score;
+  updateBestDisplay();
+
+  show('endScreen');
+
+  const total = correctCount + wrongCount;
+  const acc = total > 0 ? Math.round(correctCount / total * 100) : 0;
+  let icon = '🏆', sub = '잘 했어요!';
+  if (acc >= 90) { icon = '🥇'; sub = '완벽에 가까워요!'; }
+  else if (acc >= 70) { icon = '🏆'; sub = '훌륭해요!'; }
+  else if (acc >= 50) { icon = '👍'; sub = '조금만 더 연습해요!'; }
+  else { icon = '💪'; sub = '다음엔 더 잘 할 수 있어요!'; }
+
+  document.getElementById('endIcon').textContent = icon;
+  document.getElementById('endSub').textContent = sub;
+  document.getElementById('finalScore').textContent = score.toLocaleString();
+  document.getElementById('finalCombo').textContent = 'x' + maxCombo;
+  document.getElementById('finalAcc').textContent = acc + '%';
+  document.getElementById('finalCorrect').textContent = correctCount + '문제';
+  document.getElementById('finalWrong').textContent = wrongCount + '문제';
+  document.getElementById('finalBest').textContent = bestScore.toLocaleString();
+
+  const banner = document.getElementById('newRecord');
+  if (isNewRecord) banner.classList.add('show');
+  else banner.classList.remove('show');
+
+  setTimeout(() => { document.getElementById('accBar').style.width = acc + '%'; }, 100);
+}
+
+document.getElementById('startBtn').onclick = startGame;
+document.getElementById('retryBtn').onclick = startGame;
+
+// 시작 시 최고 기록 초기화 표시
+updateBestDisplay();
+</script>
+
+</body>
+</html>
